@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>PixivCrawler · Web</title>
+<link rel="stylesheet" href="/static/styles.css">
+<link rel="stylesheet" href="/static/vendor/lightgallery/lightgallery-bundle.min.css">
+</head>
+<body>
+
+<!-- ========== 顶部 Header ========== -->
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">🎨</span>
+    <span class="title">PixivCrawler</span>
+    <span class="badge" id="stateBadge">初始化</span>
+  </div>
+  <div class="header-right">
+    <div class="user-box" id="userBox">
+      <img id="userAvatar" alt="" hidden>
+      <span id="userName" class="user-name">未登录</span>
+    </div>
+    <button class="icon-btn" id="btnOpenSettings" title="设置" aria-label="打开设置">⚙</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ========== 左侧控制面板 ========== -->
+  <section class="panel control-panel">
+    <div class="control-row">
+      <label>起始页面（默认地址）</label>
+      <div class="startpage-box">
+        <span class="startpage-value" id="startpageDisplay">加载中…</span>
+        <button class="btn small-btn" id="btnManageStartpages">管理</button>
+      </div>
+      <small class="hint">可新增/编辑/删除多个地址，并把其中一个设为默认</small>
+    </div>
+
+    <div class="control-row">
+      <label>图片保存路径</label>
+      <input type="text" id="inputSavePath" placeholder="/app/Crawled" disabled>
+      <small class="hint">按地址的 mode 分类: /app/Crawled/&lt;mode&gt;/</small>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn primary" id="btnStart">▶ 开始</button>
+      <button class="btn danger" id="btnStop" disabled>■ 停止</button>
+      <button class="btn schedule-btn" id="btnSchedule" title="定时任务设置">⏱ 定时</button>
+    </div>
+
+    <div class="control-row">
+      <div class="proxy-box">
+        <span>代理</span>
+        <span class="proxy-value" id="proxyDisplay">未配置</span>
+        <span class="proxy-check" id="proxyCheck" hidden></span>
+        <button class="btn small-btn" id="btnCheckProxy" type="button">检测</button>
+      </div>
+    </div>
+
+    <div class="log-container">
+      <div class="log-header">
+        <span>实时日志</span>
+      </div>
+      <pre id="logBox"></pre>
+    </div>
+  </section>
+
+  <!-- ========== 右侧图片网格 ========== -->
+  <section class="panel gallery-panel">
+    <div class="gallery-head">
+      <div class="filter-group" id="kindFilter">
+        <button class="filter-btn active" data-kind="all">全部</button>
+        <button class="filter-btn" data-kind="image">图片</button>
+        <button class="filter-btn" data-kind="gif">动图</button>
+        <button class="filter-btn" data-kind="video">视频</button>
+      </div>
+      <span class="filter-count" id="filterCount">0</span>
+    </div>
+    <div class="gallery-scroll" id="galleryScroll">
+      <div class="gallery" id="gallery"></div>
+      <div class="empty-tip" id="emptyTip">还没有下载任何图片, 点击左侧的「开始」启动吧</div>
+    </div>
+    <div class="pager" id="pager" hidden>
+      <button class="btn small-btn" id="btnFirst">« 首页</button>
+      <button class="btn small-btn" id="btnPrev">‹ 上一页</button>
+      <span class="pager-info" id="pagerInfo">第 1 / 1 页</span>
+      <button class="btn small-btn" id="btnNext">下一页 ›</button>
+      <button class="btn small-btn" id="btnLast">末页 »</button>
+      <span class="pager-jump">
+        跳到 <input type="number" id="jumpPage" min="1" value="1"> 页
+      </span>
+    </div>
+  </section>
+</main>
+
+<!-- ========== 设置弹窗 ========== -->
+<div class="modal-overlay" id="settingsModal" role="dialog" aria-modal="true" aria-label="设置" hidden>
+  <div class="modal">
+    <div class="modal-header">
+      <span>设置</span>
+      <button class="icon-btn" data-close="settingsModal" aria-label="关闭设置">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <div class="tab-switch">
+        <button class="tab-btn active" data-tab="proxy">代理</button>
+        <button class="tab-btn" data-tab="login">登录 Pixiv</button>
+      </div>
+
+      <!-- 代理 -->
+      <div class="tab-pane active" data-pane="proxy">
+        <div class="form-row">
+          <label>主机</label>
+          <input type="text" id="proxyHost" placeholder="127.0.0.1 或 192.168.1.10">
+        </div>
+        <div class="form-row">
+          <label>端口</label>
+          <input type="text" id="proxyPort" placeholder="7897">
+        </div>
+        <small class="hint">
+          留空表示不使用代理。填 127.0.0.1/localhost 时会自动改写为 host.docker.internal（容器内指向宿主机）。
+        </small>
+        <div class="form-row" style="margin-top:12px">
+          <button class="btn" id="btnDiagnose" type="button">🔍 网络自检</button>
+        </div>
+        <pre class="diag-result" id="diagResult" hidden></pre>
+      </div>
+
+      <!-- 登录 -->
+      <div class="tab-pane" data-pane="login">
+        <div class="form-row">
+          <button class="btn primary browser-login-btn" id="btnBrowserLogin" type="button">
+            🌐 登录 Pixiv（弹窗）
+          </button>
+          <small class="hint">
+            点击后在弹窗中打开 Pixiv 官网登录页，直接在里面完成登录。
+            登录成功后会自动获取 PHPSESSID 并填入下方，无需手动复制。
+          </small>
+        </div>
+        <div class="form-row">
+          <label>PHPSESSID</label>
+          <div class="secret-box">
+            <input type="password" id="phpsessid" autocomplete="off" spellcheck="false"
+              placeholder="登录成功后自动填入，也可以手动粘贴">
+            <button class="icon-btn" id="btnTogglePhpsessid" type="button" title="显示 / 隐藏">👁</button>
+            <button class="icon-btn" id="btnCopyPhpsessid" type="button" title="复制">⧉</button>
+          </div>
+        </div>
+        <small class="hint">
+          默认以密文显示。若自动登录不可用（例如容器内没有浏览器），
+          仍可在浏览器 DevTools → Application → Cookies → pixiv.net → PHPSESSID 手动复制粘贴。
+        </small>
+        <div class="form-row">
+          <label>当前登录状态</label>
+          <div id="loginStatus">正在查询...</div>
+        </div>
+        <button class="btn primary" id="btnLoginVerify">验证并保存 Cookie</button>
+      </div>
+
+    </div>
+    <div class="modal-footer">
+      <button class="btn" data-close="settingsModal">取消</button>
+      <button class="btn primary" id="btnSaveSettings">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== Pixiv 登录弹窗 (服务端无头浏览器画面) ========== -->
+<div class="modal-overlay" id="loginBrowserModal" role="dialog" aria-modal="true" aria-label="登录 Pixiv" hidden>
+  <div class="modal browser-modal">
+    <div class="modal-header">
+      <span>登录 Pixiv</span>
+      <button class="icon-btn" data-close="loginBrowserModal" aria-label="关闭登录弹窗">✕</button>
+    </div>
+    <div class="modal-body browser-body">
+      <div class="browser-hint" id="browserHint">正在启动浏览器…</div>
+      <div class="browser-screen" id="browserScreen" tabindex="0">
+        <img id="browserShot" alt="Pixiv 登录页面" draggable="false">
+        <div class="browser-loading" id="browserLoading">加载中…</div>
+      </div>
+      <small class="hint">
+        这是在服务端打开的 Pixiv 官网页面，可直接点击、滚动、输入完成登录。
+        登录成功后会自动获取 PHPSESSID 并关闭弹窗。
+      </small>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" data-close="loginBrowserModal">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 起始页管理弹窗 ========== -->
+<div class="modal-overlay" id="startpageModal" role="dialog" aria-modal="true" aria-label="起始页面管理" hidden>
+  <div class="modal wide">
+    <div class="modal-header">
+      <span>起始页面管理</span>
+      <button class="icon-btn" data-close="startpageModal" aria-label="关闭起始页面管理">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="sp-list" id="spList"></div>
+
+      <div class="sp-form">
+        <div class="form-row">
+          <label>地址 URL</label>
+          <input type="text" id="spUrl" placeholder="https://www.pixiv.net/ranking.php?mode=daily">
+        </div>
+        <div class="form-row">
+          <label>mode（图片分类目录名，留空自动识别）</label>
+          <input type="text" id="spMode" placeholder="daily">
+        </div>
+        <label class="sp-check"><input type="checkbox" id="spDefault"> 设为默认地址</label>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" id="btnSpCancel" hidden>取消编辑</button>
+      <button class="btn primary" id="btnSpAdd">新增地址</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== 定时任务设置弹窗 ========== -->
+<div class="modal-overlay" id="scheduleModal" role="dialog" aria-modal="true" aria-label="定时任务设置" hidden>
+  <div class="modal">
+    <div class="modal-header">
+      <span>定时任务设置</span>
+      <button class="icon-btn" data-close="scheduleModal" aria-label="关闭定时任务设置">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <label>状态</label>
+        <div class="radio-row">
+          <label class="radio-item"><input type="radio" name="scheduleEnabled" value="1"> 启用</label>
+          <label class="radio-item"><input type="radio" name="scheduleEnabled" value="0" checked> 禁用</label>
+        </div>
+      </div>
+      <div class="form-row">
+        <label>定时计划（Cron 表达式：分 时 日 月 周）</label>
+        <input type="text" id="scheduleCron" placeholder="0 3 * * *" autocomplete="off" spellcheck="false">
+        <div class="cron-presets">
+          <button class="chip" type="button" data-cron="0 3 * * *">每天 03:00</button>
+          <button class="chip" type="button" data-cron="0 */6 * * *">每 6 小时</button>
+          <button class="chip" type="button" data-cron="0 9 * * 1">每周一 09:00</button>
+          <button class="chip" type="button" data-cron="*/30 * * * *">每 30 分钟</button>
+        </div>
+        <small class="hint">
+          启用后，到点会用当前保存的起始页 / 代理 / 登录信息自动开始爬取；
+          若爬虫正在运行则跳过本次。周字段 0 或 7 表示周日，1 表示周一。
+        </small>
+      </div>
+      <div class="schedule-info" id="scheduleInfo"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" data-close="scheduleModal">取消</button>
+      <button class="btn primary" id="btnSaveSchedule">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ========== lightGallery 容器 (图片 / GIF / 视频统一预览) ========== -->
+<div id="lightgallery" class="lg-root"></div>
+
+<!-- ========== Toast ========== -->
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="/static/vendor/lightgallery/lightgallery.umd.js"></script>
+<script src="/static/vendor/lightgallery/lg-video.umd.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

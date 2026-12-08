@@ -1,0 +1,42 @@
+# PixivCrawler Web 编排: 应用 + 登录用浏览器旁车
+# 参数在 .env, 起停请用 run.sh / stop.sh
+name: pixiv-crawler
+
+services:
+  pixiv-crawler:
+    build:
+      context: ..                      # 构建上下文 = 项目根
+      dockerfile: docker/Dockerfile
+      args:
+        MAVEN_MIRROR: ${MAVEN_MIRROR:-}   # 可选: 国内可用 https://maven.aliyun.com/repository/public
+    image: pixiv-crawler:latest
+    container_name: pixiv-crawler
+    restart: unless-stopped
+    ports:
+      - "${HOST_PORT:-18080}:8080"
+    environment:
+      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx512m}
+      TZ: ${TZ:-Asia/Shanghai}
+      LOGIN_BROWSER_URL: http://pixiv-browser:9222
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # 容器内访问宿主机代理
+    volumes:
+      - ${DATA_DIR:-./docker-data}/Crawled:/app/Crawled          # 图片
+      - ${DATA_DIR:-./docker-data}/config.yml:/app/config.yml    # 配置
+      - ${DATA_DIR:-./docker-data}/database.db:/app/database.db  # 去重库
+    depends_on:
+      - pixiv-browser
+
+  # 登录用浏览器 (headless-shell): 仅容器网络内可达, 不映射宿主机端口
+  pixiv-browser:
+    build:
+      context: .
+      dockerfile: headless-browser.Dockerfile
+    image: pixiv-browser:latest
+    container_name: pixiv-browser
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # 代理地址可能就是宿主机
+    shm_size: 512m

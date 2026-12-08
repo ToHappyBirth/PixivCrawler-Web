@@ -1,0 +1,19 @@
+# ===== 构建产物 =====
+target/
+*.jar
+
+# ===== 容器运行数据 (图片 / config.yml / database.db / 缩略图缓存) =====
+docker/docker-data/
+
+# ===== 旧版本遗留的数据目录 =====
+data/
+
+# ===== IDE / 系统 =====
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# ===== 日志与临时文件 =====
+*.log
+nohup.out
